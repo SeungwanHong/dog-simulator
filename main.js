@@ -29,7 +29,7 @@
     hunger: 100,      // 100 = 배부름, 0 = 배고픔
     happiness: 100,
     energy: 100,
-    cleanliness: 100,
+    cleanliness: 70,
     training: 0,
     affection: 0,
     inventory: { treats: 5, toys: 3 },
@@ -545,6 +545,10 @@
 
   document.getElementById('btnBath').addEventListener('click', () => {
     if (activeMinigame) return;
+    if (state.cleanliness >= 100) {
+      log('이미 깨끗해요! 목욕 필요 없음.');
+      return;
+    }
     changeStat('cleanliness', 30);
     changeStat('happiness', -5);
     log(`목욕시켰어요. 청결도 +30, 행복 -5`);
