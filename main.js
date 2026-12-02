@@ -349,7 +349,8 @@
     const gain = Math.floor(rhythmScore / 3);
     changeStat('energy', gain * 2);
     changeStat('happiness', gain);
-    log(`산책 완료! 점수 ${rhythmScore}. 에너지 +${gain * 2}, 행복 +${gain}`);
+    changeStat('cleanliness', -15);
+    log(`산책 완료! 점수 ${rhythmScore}. 에너지 +${gain * 2}, 행복 +${gain}, 청결도 -15`);
     rhythmEl.classList.add('hidden');
     activeMinigame = null;
     saveGame();
@@ -537,7 +538,16 @@
     handleBodyClick();
     changeStat('energy', 5);
     changeStat('happiness', 5);
-    log('함께 놀았어요. 에너지 +5, 행복 +5');
+    changeStat('cleanliness', -10);
+    log('함께 놀았어요. 에너지 +5, 행복 +5, 청결도 -10');
+    saveGame();
+  });
+
+  document.getElementById('btnBath').addEventListener('click', () => {
+    if (activeMinigame) return;
+    changeStat('cleanliness', 30);
+    changeStat('happiness', -5);
+    log(`목욕시켰어요. 청결도 +30, 행복 -5`);
     saveGame();
   });
 
