@@ -507,7 +507,7 @@
     if (useExternalImage && externalImage) {
       const s = Math.min(LOGICAL_W / externalImage.width, LOGICAL_H / 3 / externalImage.height) * 1.2;
       dogPos.x = LOGICAL_W / 2;
-      dogPos.y = LOGICAL_H * 0.72;
+      dogPos.y = LOGICAL_H * 0.5;
       dogPos.scale = s;
       ctx.drawImage(
         externalImage,
@@ -520,7 +520,7 @@
       drawDogSprite();
       const scale = Math.min(LOGICAL_W / 360, LOGICAL_H / 640) * 1.8;
       dogPos.x = LOGICAL_W / 2;
-      dogPos.y = LOGICAL_H * 0.72;
+      dogPos.y = LOGICAL_H * 0.5;
       dogPos.scale = scale;
       ctx.drawImage(spriteCanvas, dogPos.x - 48 * scale, dogPos.y - 50 * scale, 96 * scale, 100 * scale);
     }
