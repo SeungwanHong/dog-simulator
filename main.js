@@ -30,7 +30,8 @@
     affection: 0,
     inventory: { treats: 5, toys: 3 },
     lastAccess: Date.now(),
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    lastHungerDecreaseHour: 0
   };
 
   let gameStarted = false;
@@ -224,10 +225,57 @@
     cleanliness: 0.10
   };
   function updateStats(dt) {
+    const now = new Date();
+    const currentHour = now.getHours();
+
+    // === 기본 지속 감소 ===
+    // 배고픔: 지속 감소 (현실 시간)
     state.hunger = clamp(state.hunger - DECAY_PER_SEC.hunger * dt, 0, 100);
-    state.happiness = clamp(state.happiness - DECAY_PER_SEC.happiness * dt, 0, 100);
+    
+    // 행복: 2시간당 -5 (초당 5/7200)
+    state.happiness = clamp(state.happiness - (5 / 7200) * dt, 0, 100);
+    
+    // 에너지: 지속 감소
     state.energy = clamp(state.energy - DECAY_PER_SEC.energy * dt, 0, 100);
-    state.cleanliness = clamp(state.cleanliness - DECAY_PER_SEC.cleanliness * dt, 0, 100);
+    
+    // 청결도: 1시간당 -5 (초당 5/3600)
+    state.cleanliness = clamp(state.cleanliness - (5 / 3600) * dt, 0, 100);
+
+    // === 시간대별 배고픔 감소 (7시, 12시, 18시 각각 -33) ===
+    const mealHours = [7, 12, 18];
+    if (mealHours.includes(currentHour)) {
+      if (state.lastHungerDecreaseHour < currentHour) {
+        changeStat('hunger', -33);
+        log(`식사 시간(${currentHour}시)이에요! 배고픔 -33`);
+        state.lastHungerDecreaseHour = currentHour;
+      }
+    } else {
+      // 자정을 넘겨 새로운 날이면 리셋
+      if (currentHour < 7 && state.lastHungerDecreaseHour >= 7) {
+        state.lastHungerDecreaseHour = 0;
+      }
+    }
+
+    // === 미접속 시간 기반 추가 감소 ===
+    const elapsedMs = Date.now() - state.lastAccess;
+    const elapsedHours = elapsedMs / (1000 * 60 * 60);
+    
+    if (elapsedHours > 0) {
+      // 30분 이상이면 1시간으로 반올림 (0.5시간 단위)
+      const missedHours = Math.round(elapsedHours * 2) / 2;
+      
+      if (missedHours >= 0.5) {
+        // 행복: 시간당 -5
+        changeStat('happiness', -missedHours * 5);
+        
+        // 에너지: 청결도 50 이하면 시간당 -5, 20 이하면 시간당 -10
+        if (state.cleanliness <= 20) {
+          changeStat('energy', -missedHours * 10);
+        } else if (state.cleanliness <= 50) {
+          changeStat('energy', -missedHours * 5);
+        }
+      }
+    }
   }
 
   function changeStat(key, amount) {
@@ -275,8 +323,8 @@
       case 'body':
         if (state.inventory.treats > 0) {
           state.inventory.treats--;
-          changeStat('hunger', 20);
-          log(`먹이를 주었어요. 배고픔 +20 (남은 간식: ${state.inventory.treats})`);
+          changeStat('hunger', 30);
+          log(`먹이를 주었어요. 배고픔 +30 (남은 간식: ${state.inventory.treats})`);
         } else {
           changeStat('hunger', 5);
           log('간식이 없어요. 배고픔 +5');
@@ -409,10 +457,12 @@
     rhythmActive = false;
     backgroundMode = 'normal';
     const gain = Math.floor(rhythmScore / 3);
+    changeStat('hunger', -10);
+    changeStat('energy', -10);
     changeStat('energy', gain * 2);
     changeStat('happiness', gain);
     changeStat('cleanliness', -15);
-    log(`산책 완료! 점수 ${rhythmScore}. 에너지 +${gain * 2}, 행복 +${gain}, 청결도 -15`);
+    log(`산책 완료! 점수 ${rhythmScore}. 배고픔 -10, 에너지 -10 +${gain * 2}, 행복 +${gain}, 청결도 -15`);
     rhythmEl.classList.add('hidden');
     activeMinigame = null;
     saveGame();
@@ -611,10 +661,11 @@
   document.getElementById('btnPlay').addEventListener('click', () => {
     if (activeMinigame) return;
     handleBodyClick();
-    changeStat('energy', 5);
+    changeStat('hunger', -5);
+    changeStat('energy', -5);
     changeStat('happiness', 5);
     changeStat('cleanliness', -10);
-    log('함께 놀았어요. 에너지 +5, 행복 +5, 청결도 -10');
+    log('함께 놀았어요. 배고픔 -5, 에너지 -5, 행복 +5, 청결도 -10');
     saveGame();
   });
   document.getElementById('btnBath').addEventListener('click', () => {
@@ -624,8 +675,8 @@
       return;
     }
     changeStat('cleanliness', 30);
-    changeStat('happiness', -5);
-    log(`목욕시켰어요. 청결도 +30, 행복 -5`);
+    changeStat('happiness', -15);
+    log(`목욕시켰어요. 청결도 +30, 행복 -15`);
     saveGame();
   });
 
