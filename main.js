@@ -42,10 +42,10 @@
   let backgroundMode = 'normal'; // 'normal' | 'walk'
   let timeOfDay = 'noon';
 
-  // 강아지 스프라이트 (96x96 픽셀아트)
+  // 강아지 스프라이트 (64x64 픽셀아트)
   const spriteCanvas = document.createElement('canvas');
-  spriteCanvas.width = 96;
-  spriteCanvas.height = 96;
+  spriteCanvas.width = 64;
+  spriteCanvas.height = 64;
   const sctx = spriteCanvas.getContext('2d', { alpha: false });
 
   let dogFrame = 0;
@@ -119,50 +119,50 @@
 
   // ========== 강아지 스프라이트 ==========
   function drawDogSprite() {
-    sctx.clearRect(0, 0, 96, 96);
+    sctx.clearRect(0, 0, 64, 64);
 
     // 귀 (어두운 갈색)
     sctx.fillStyle = '#8B4513';
-    sctx.fillRect(28, 12, 16, 18); // 왼쪽 귀
-    sctx.fillRect(52, 12, 16, 18); // 오른쪽 귀
+    sctx.fillRect(19, 8, 11, 12); // 왼쪽 귀
+    sctx.fillRect(35, 8, 11, 12); // 오른쪽 귀
 
     // 머리
     sctx.fillStyle = '#D2691E';
-    sctx.fillRect(32, 28, 32, 32);
+    sctx.fillRect(21, 19, 21, 21);
 
     // 눈 (애니메이션에 따라 깜빡임)
     const blink = dogAnimState === 'blink' && (dogFrame % 10) < 3;
     if (!blink) {
       sctx.fillStyle = '#000000';
-      sctx.fillRect(38, 38, 6, 6); // 왼쪽 눈
-      sctx.fillRect(52, 38, 6, 6); // 오른쪽 눈
+      sctx.fillRect(25, 25, 4, 4); // 왼쪽 눈
+      sctx.fillRect(35, 25, 4, 4); // 오른쪽 눈
       // 눈 하이라이트
       sctx.fillStyle = '#FFFFFF';
-      sctx.fillRect(40, 40, 2, 2);
-      sctx.fillRect(54, 40, 2, 2);
+      sctx.fillRect(27, 27, 1, 1);
+      sctx.fillRect(36, 27, 1, 1);
     } else {
       sctx.fillStyle = '#000000';
-      sctx.fillRect(36, 42, 8, 2); // 감은 왼쪽 눈
-      sctx.fillRect(52, 42, 8, 2); // 감은 오른쪽 눈
+      sctx.fillRect(24, 28, 5, 1); // 감은 왼쪽 눈
+      sctx.fillRect(35, 28, 5, 1); // 감은 오른쪽 눈
     }
 
     // 코
-    sctx.fillRect(44, 46, 4, 4);
+    sctx.fillRect(29, 31, 3, 3);
 
     // 몸통
-    sctx.fillRect(28, 56, 40, 24);
+    sctx.fillRect(19, 37, 27, 16);
 
     // 다리 (걷기 애니메이션: 좌우 번갈아 위치 변경)
-    const legOffset = (dogAnimState === 'walk') ? (dogFrame % 2 === 0 ? 0 : 4) : 0;
+    const legOffset = (dogAnimState === 'walk') ? (dogFrame % 2 === 0 ? 0 : 3) : 0;
     sctx.fillStyle = '#D2691E';
-    sctx.fillRect(32, 78 + legOffset, 10, 12); // 앞다리 왼쪽
-    sctx.fillRect(54, 78 + (legOffset === 0 ? 4 : 0), 10, 12); // 앞다리 오른쪽
+    sctx.fillRect(21, 52 + legOffset, 7, 8); // 앞다리 왼쪽
+    sctx.fillRect(36, 52 + (legOffset === 0 ? 3 : 0), 7, 8); // 앞다리 오른쪽
 
     // 꼬리 (흔들기 애니메이션)
     const tailWag = dogAnimState === 'tail_wag';
-    const tailX = tailWag ? (dogFrame % 2 === 0 ? 18 : 24) : 18;
+    const tailX = tailWag ? (dogFrame % 2 === 0 ? 12 : 16) : 12;
     sctx.fillStyle = '#8B4513';
-    sctx.fillRect(tailX, 60, 14, 16);
+    sctx.fillRect(tailX, 40, 9, 11);
   }
   drawDogSprite();
 
@@ -244,19 +244,19 @@
 
   function getDogRect() {
     const s = dogPos.scale;
-    return { x: dogPos.x - 48 * s, y: dogPos.y - 60 * s, w: 96 * s, h: 100 * s };
+    return { x: dogPos.x - 32 * s, y: dogPos.y - 40 * s, w: 64 * s, h: 67 * s };
   }
 
   function getHotspots() {
     const r = getDogRect();
     const s = dogPos.scale;
     return {
-      nose: { x: r.x + 44 * s, y: r.y + 42 * s, w: 12 * s, h: 12 * s },
-      head: { x: r.x + 32 * s, y: r.y + 28 * s, w: 32 * s, h: 32 * s },
-      belly: { x: r.x + 36 * s, y: r.y + 62 * s, w: 24 * s, h: 16 * s },
-      tail: { x: r.x + 16 * s, y: r.y + 52 * s, w: 28 * s, h: 16 * s },
-      legs: { x: r.x + 24 * s, y: r.y + 80 * s, w: 48 * s, h: 20 * s },
-      body: { x: r.x + 28 * s, y: r.y + 56 * s, w: 40 * s, h: 24 * s }
+      nose: { x: r.x + 29 * s, y: r.y + 28 * s, w: 8 * s, h: 8 * s },
+      head: { x: r.x + 21 * s, y: r.y + 19 * s, w: 21 * s, h: 21 * s },
+      belly: { x: r.x + 24 * s, y: r.y + 41 * s, w: 16 * s, h: 11 * s },
+      tail: { x: r.x + 11 * s, y: r.y + 35 * s, w: 19 * s, h: 11 * s },
+      legs: { x: r.x + 16 * s, y: r.y + 53 * s, w: 32 * s, h: 13 * s },
+      body: { x: r.x + 19 * s, y: r.y + 37 * s, w: 27 * s, h: 16 * s }
     };
   }
 
@@ -522,7 +522,7 @@
       dogPos.x = LOGICAL_W / 2;
       dogPos.y = LOGICAL_H * 0.5;
       dogPos.scale = scale;
-      ctx.drawImage(spriteCanvas, dogPos.x - 48 * scale, dogPos.y - 50 * scale, 96 * scale, 100 * scale);
+      ctx.drawImage(spriteCanvas, dogPos.x - 32 * scale, dogPos.y - 33 * scale, 64 * scale, 67 * scale);
     }
   }
 
