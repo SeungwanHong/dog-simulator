@@ -1,16 +1,12 @@
 /**
- * 강아지 육성 시뮬레이션 게임
+ * 강아지 육성 시뮬레이션 게임 — 비주얼 업데이트 버전
  *
- * 설계 기준 (라운드 1~4 확정):
- * - 플랫폼: 웹브라우저 (모바일 우선)
- * - 아트 스타일: 픽셀아트 (2D)
- * - 핵심 플레이: 한 마리 강아지 집중 육성 (먹이주기, 산책, 훈련, 교감)
- * - 수익 모델: 없음 (개인용)
- * - 기술 스택: 순수 HTML5 Canvas + JavaScript
- * - 저장: localStorage (단일 JSON, 추후 클라우드 연동 고려)
- * - 상태 수치: 배고픔, 행복, 에너지, 청결도, 훈련도, 애정도 (6가지)
- * - 시간 흐름: 플레이 시간만 흐름; 상태별 고유 감소 주기; 아이템으로 직접 회복
- * - 활동 방식: 미니게임(산책 리듬, 훈련 대화) + 인터랙티브 클릭(부위별/몸전체)
+ * 적용된 시각 개선 (라운드 계획 기준):
+ * - 강아지 스프라이트 48x48 -> 96x96 픽셀아트 확대
+ * - 강아지 애니메이션: 걷기, 꼬리 흔들기, 눈 깜빡임, 기본 상태
+ * - 배경: 시간대별(아침/점심/저녁/밤), 산책 시 바깥 풍경, 구름·나무 패턴
+ * - UI: 상태 카드형 패널, 비비드 컬러 팔레트
+ * - 외부 이미지: PNG/GIF 강아지 이미지 파일 로드 지원
  */
 
 (function() {
@@ -26,10 +22,10 @@
   // ========== 게임 상태 ==========
   const state = {
     name: '강아지',
-    hunger: 100,      // 100 = 배부름, 0 = 배고픔
+    hunger: 100,
     happiness: 100,
     energy: 100,
-    cleanliness: 70,
+    cleanliness: 100,
     training: 0,
     affection: 0,
     inventory: { treats: 5, toys: 3 },
@@ -42,56 +38,136 @@
   let lastTime = performance.now();
   let msgQueue = [];
 
-  // 강아지 픽셀아트 스프라이트 (오프스크린 캔버스)
+  // 배경 시스템
+  let backgroundMode = 'normal'; // 'normal' | 'walk'
+  let timeOfDay = 'noon';
+
+  // 강아지 스프라이트 (96x96 픽셀아트)
   const spriteCanvas = document.createElement('canvas');
-  spriteCanvas.width = 48;
-  spriteCanvas.height = 48;
+  spriteCanvas.width = 96;
+  spriteCanvas.height = 96;
   const sctx = spriteCanvas.getContext('2d', { alpha: false });
 
+  let dogFrame = 0;
+  let dogAnimState = 'idle'; // idle, walk, blink, tail_wag
+  let externalImage = null;
+  let useExternalImage = false;
+
+  // ========== 배경 ==========
+  function getTimeOfDay() {
+    const h = new Date().getHours();
+    if (h >= 6 && h < 10) return 'morning';
+    if (h >= 10 && h < 16) return 'noon';
+    if (h >= 16 && h < 20) return 'evening';
+    return 'night';
+  }
+
+  function getBgColor() {
+    if (backgroundMode === 'walk') return '#87CEEB';
+    switch (timeOfDay) {
+      case 'morning': return '#ffd54f'; // 노란색 아침
+      case 'noon': return '#4fc3f7';    // 밝은 하늘색 점심
+      case 'evening': return '#ff7043'; // 주황색 저녁
+      case 'night': return '#1a237e';   // 진한 남색 밤
+      default: return '#87CEEB';
+    }
+  }
+
+  function drawWalkBg() {
+    // 산책 시 바깥 풍경: 잔디, 나무, 구름
+    ctx.fillStyle = '#4caf50';
+    ctx.fillRect(0, LOGICAL_H * 0.6, LOGICAL_W, LOGICAL_H * 0.4);
+
+    // 구름
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.beginPath();
+    ctx.arc(60, 70, 22, 0, Math.PI * 2);
+    ctx.arc(85, 60, 28, 0, Math.PI * 2);
+    ctx.arc(110, 70, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(250, 90, 20, 0, Math.PI * 2);
+    ctx.arc(275, 80, 24, 0, Math.PI * 2);
+    ctx.arc(300, 90, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 나무 1 (오른쪽)
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(290, LOGICAL_H * 0.6 - 45, 12, 45);
+    ctx.fillStyle = '#2e7d32';
+    ctx.beginPath();
+    ctx.arc(296, LOGICAL_H * 0.6 - 55, 32, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 나무 2 (왼쪽)
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(55, LOGICAL_H * 0.6 - 35, 10, 35);
+    ctx.fillStyle = '#2e7d32';
+    ctx.beginPath();
+    ctx.arc(60, LOGICAL_H * 0.6 - 45, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 잔디 질감 점
+    ctx.fillStyle = '#2e7d32';
+    for (let i = 0; i < 40; i++) {
+      const x = Math.random() * LOGICAL_W;
+      const y = LOGICAL_H * 0.6 + Math.random() * LOGICAL_H * 0.4;
+      ctx.fillRect(x, y, 3, 3);
+    }
+  }
+
+  // ========== 강아지 스프라이트 ==========
   function drawDogSprite() {
-    // 배경 (하늘색)
-    sctx.fillStyle = '#87CEEB';
-    sctx.fillRect(0, 0, 48, 48);
+    sctx.clearRect(0, 0, 96, 96);
 
     // 귀 (어두운 갈색)
     sctx.fillStyle = '#8B4513';
-    sctx.fillRect(14, 8, 8, 10);  // 왼쪽 귀
-    sctx.fillRect(26, 8, 8, 10); // 오른쪽 귀
+    sctx.fillRect(28, 12, 16, 18); // 왼쪽 귀
+    sctx.fillRect(52, 12, 16, 18); // 오른쪽 귀
 
     // 머리
     sctx.fillStyle = '#D2691E';
-    sctx.fillRect(16, 18, 16, 16);
+    sctx.fillRect(32, 28, 32, 32);
+
+    // 눈 (애니메이션에 따라 깜빡임)
+    const blink = dogAnimState === 'blink' && (dogFrame % 10) < 3;
+    if (!blink) {
+      sctx.fillStyle = '#000000';
+      sctx.fillRect(38, 38, 6, 6); // 왼쪽 눈
+      sctx.fillRect(52, 38, 6, 6); // 오른쪽 눈
+      // 눈 하이라이트
+      sctx.fillStyle = '#FFFFFF';
+      sctx.fillRect(40, 40, 2, 2);
+      sctx.fillRect(54, 40, 2, 2);
+    } else {
+      sctx.fillStyle = '#000000';
+      sctx.fillRect(36, 42, 8, 2); // 감은 왼쪽 눈
+      sctx.fillRect(52, 42, 8, 2); // 감은 오른쪽 눈
+    }
+
+    // 코
+    sctx.fillRect(44, 46, 4, 4);
 
     // 몸통
-    sctx.fillRect(14, 30, 20, 14);
+    sctx.fillRect(28, 56, 40, 24);
 
-    // 눈 반짝임
-    sctx.fillStyle = '#FFFFFF';
-    sctx.fillRect(20, 22, 2, 2);
-    sctx.fillRect(28, 22, 2, 2);
-
-    // 눈 / 코
-    sctx.fillStyle = '#000000';
-    sctx.fillRect(19, 24, 2, 2); // 왼쪽 눈
-    sctx.fillRect(27, 24, 2, 2); // 오른쪽 눈
-    sctx.fillRect(23, 28, 2, 2); // 코
-
-    // 다리
+    // 다리 (걷기 애니메이션: 좌우 번갈아 위치 변경)
+    const legOffset = (dogAnimState === 'walk') ? (dogFrame % 2 === 0 ? 0 : 4) : 0;
     sctx.fillStyle = '#D2691E';
-    sctx.fillRect(16, 42, 5, 6); // 앞다리 왼쪽
-    sctx.fillRect(27, 42, 5, 6); // 앞다리 오른쪽
-    sctx.fillRect(20, 42, 5, 6); // 뒷다리 왼쪽
-    sctx.fillRect(24, 42, 5, 6); // 뒷다리 오른쪽
+    sctx.fillRect(32, 78 + legOffset, 10, 12); // 앞다리 왼쪽
+    sctx.fillRect(54, 78 + (legOffset === 0 ? 4 : 0), 10, 12); // 앞다리 오른쪽
 
-    // 꼬리
+    // 꼬리 (흔들기 애니메이션)
+    const tailWag = dogAnimState === 'tail_wag';
+    const tailX = tailWag ? (dogFrame % 2 === 0 ? 18 : 24) : 18;
     sctx.fillStyle = '#8B4513';
-    sctx.fillRect(10, 32, 6, 8);
+    sctx.fillRect(tailX, 60, 14, 16);
   }
   drawDogSprite();
 
   // ========== 유틸 ==========
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-
   function log(msg) {
     msgQueue.push({ text: msg, time: Date.now() });
     if (msgQueue.length > 8) msgQueue.shift();
@@ -99,23 +175,13 @@
 
   function saveGame() {
     state.lastAccess = Date.now();
-    try {
-      localStorage.setItem('dogGame_v1', JSON.stringify(state));
-    } catch (e) {
-      console.warn('저장 실패', e);
-    }
+    try { localStorage.setItem('dogGame_v1', JSON.stringify(state)); } catch (e) {}
   }
-
   function loadGame() {
     try {
       const raw = localStorage.getItem('dogGame_v1');
-      if (raw) {
-        const data = JSON.parse(raw);
-        Object.assign(state, data);
-      }
-    } catch (e) {
-      console.warn('불러오기 실패', e);
-    }
+      if (raw) Object.assign(state, JSON.parse(raw));
+    } catch (e) {}
   }
 
   // ========== HUD 업데이트 ==========
@@ -139,7 +205,7 @@
       const el = document.getElementById(id);
       const pct = clamp(val, 0, 100);
       el.style.width = pct + '%';
-      el.style.backgroundColor = pct < 30 ? '#ff5252' : (pct < 60 ? '#ffab91' : '#4caf50');
+      el.style.backgroundColor = pct < 30 ? '#ff5252' : (pct < 60 ? '#ffab91' : '#00e676');
     });
   }
 
@@ -147,7 +213,7 @@
     const logEl = document.getElementById('msgLog');
     const now = Date.now();
     msgQueue = msgQueue.filter(m => now - m.time < 3500);
-    logEl.innerHTML = msgQueue.map(m => `<div style="margin:2px 0; font-size:13px; color:#333;">${m.text}</div>`).join('');
+    logEl.innerHTML = msgQueue.map(m => `<div style="margin:2px 0; font-size:13px; color:#333; font-weight:bold; text-shadow:1px 1px 0 rgba(255,255,255,0.7);">${m.text}</div>`).join('');
   }
 
   // ========== 상태 변화 ==========
@@ -157,7 +223,6 @@
     energy: 0.22,
     cleanliness: 0.10
   };
-
   function updateStats(dt) {
     state.hunger = clamp(state.hunger - DECAY_PER_SEC.hunger * dt, 0, 100);
     state.happiness = clamp(state.happiness - DECAY_PER_SEC.happiness * dt, 0, 100);
@@ -179,23 +244,19 @@
 
   function getDogRect() {
     const s = dogPos.scale;
-    return {
-      x: dogPos.x - 24 * s,
-      y: dogPos.y - 40 * s,
-      w: 48 * s,
-      h: 56 * s
-    };
+    return { x: dogPos.x - 48 * s, y: dogPos.y - 60 * s, w: 96 * s, h: 100 * s };
   }
 
   function getHotspots() {
     const r = getDogRect();
+    const s = dogPos.scale;
     return {
-      nose:   { x: r.x + 22 * dogPos.scale, y: r.y + 26 * dogPos.scale, w: 6 * dogPos.scale, h: 6 * dogPos.scale },
-      head:   { x: r.x + 14 * dogPos.scale, y: r.y + 18 * dogPos.scale, w: 16 * dogPos.scale, h: 16 * dogPos.scale },
-      belly:  { x: r.x + 18 * dogPos.scale, y: r.y + 36 * dogPos.scale, w: 12 * dogPos.scale, h: 8 * dogPos.scale },
-      tail:   { x: r.x - 10 * dogPos.scale, y: r.y + 30 * dogPos.scale, w: 10 * dogPos.scale, h: 8 * dogPos.scale },
-      legs:   { x: r.x + 12 * dogPos.scale, y: r.y + 44 * dogPos.scale, w: 24 * dogPos.scale, h: 10 * dogPos.scale },
-      body:   { x: r.x + 14 * dogPos.scale, y: r.y + 30 * dogPos.scale, w: 20 * dogPos.scale, h: 14 * dogPos.scale }
+      nose: { x: r.x + 44 * s, y: r.y + 42 * s, w: 12 * s, h: 12 * s },
+      head: { x: r.x + 32 * s, y: r.y + 28 * s, w: 32 * s, h: 32 * s },
+      belly: { x: r.x + 36 * s, y: r.y + 62 * s, w: 24 * s, h: 16 * s },
+      tail: { x: r.x + 16 * s, y: r.y + 52 * s, w: 28 * s, h: 16 * s },
+      legs: { x: r.x + 24 * s, y: r.y + 80 * s, w: 48 * s, h: 20 * s },
+      body: { x: r.x + 28 * s, y: r.y + 56 * s, w: 40 * s, h: 24 * s }
     };
   }
 
@@ -264,12 +325,13 @@
 
   // ========== 미니게임: 리듬 산책 ==========
   const rhythmEl = document.getElementById('mgRhythm');
-  const rhythmLaneEls = [0,1,2,3].map(i => document.getElementById('lane' + i));
+  const rhythmLaneEls = [0, 1, 2, 3].map(i => document.getElementById('lane' + i));
   let rhythmActive = false;
   let rhythmScore = 0;
 
   function startRhythmGame() {
     activeMinigame = 'rhythm';
+    backgroundMode = 'walk';
     rhythmActive = true;
     rhythmScore = 0;
     document.getElementById('rhythmScore').textContent = '점수: 0';
@@ -277,7 +339,7 @@
 
     let notes = [];
     let startTime = performance.now();
-    const duration = 20000; // 20초
+    const duration = 20000;
     let nextSpawn = startTime + 800;
 
     function spawnNote() {
@@ -306,7 +368,6 @@
         spawnNote();
         nextSpawn = now + 700 + Math.random() * 500;
       }
-
       notes.forEach(n => {
         if (n.removed) return;
         const progress = (now - n.spawn) / 1200;
@@ -346,6 +407,7 @@
 
   function endRhythmGame() {
     rhythmActive = false;
+    backgroundMode = 'normal';
     const gain = Math.floor(rhythmScore / 3);
     changeStat('energy', gain * 2);
     changeStat('happiness', gain);
@@ -360,6 +422,7 @@
     if (rhythmActive) {
       rhythmActive = false;
       activeMinigame = null;
+      backgroundMode = 'normal';
       rhythmEl.classList.add('hidden');
       document.querySelectorAll('.rhythm-note').forEach(n => n.remove());
     }
@@ -420,44 +483,58 @@
 
   // ========== 메인 루프 ==========
   function draw() {
-    ctx.fillStyle = '#87CEEB';
+    timeOfDay = getTimeOfDay();
+
+    // 배경
+    ctx.fillStyle = getBgColor();
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    if (backgroundMode === 'walk') {
+      drawWalkBg();
+    }
 
     if (!gameStarted) return;
 
-    const scale = Math.min(LOGICAL_W / 360, LOGICAL_H / 640) * 1.5;
-    dogPos.x = LOGICAL_W / 2;
-    dogPos.y = LOGICAL_H * 0.72;
-    dogPos.scale = scale;
+    // 강아지 애니메이션 프레임 업데이트
+    dogFrame++;
+    if (dogFrame % 30 === 0) {
+      const r = Math.random();
+      if (r < 0.3) dogAnimState = 'blink';
+      else if (r < 0.6) dogAnimState = 'tail_wag';
+      else dogAnimState = 'idle';
+    }
 
-    // 그림자
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath();
-    ctx.ellipse(dogPos.x, dogPos.y + 30 * scale, 24 * scale, 6 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 강아지 스프라이트
-    ctx.drawImage(
-      spriteCanvas,
-      dogPos.x - 24 * scale,
-      dogPos.y - 40 * scale,
-      48 * scale,
-      48 * scale
-    );
+    if (useExternalImage && externalImage) {
+      const s = Math.min(LOGICAL_W / externalImage.width, LOGICAL_H / 3 / externalImage.height) * 1.2;
+      dogPos.x = LOGICAL_W / 2;
+      dogPos.y = LOGICAL_H * 0.72;
+      dogPos.scale = s;
+      ctx.drawImage(
+        externalImage,
+        dogPos.x - externalImage.width * s / 2,
+        dogPos.y - externalImage.height * s / 2,
+        externalImage.width * s,
+        externalImage.height * s
+      );
+    } else {
+      drawDogSprite();
+      const scale = Math.min(LOGICAL_W / 360, LOGICAL_H / 640) * 1.8;
+      dogPos.x = LOGICAL_W / 2;
+      dogPos.y = LOGICAL_H * 0.72;
+      dogPos.scale = scale;
+      ctx.drawImage(spriteCanvas, dogPos.x - 48 * scale, dogPos.y - 50 * scale, 96 * scale, 100 * scale);
+    }
   }
 
   function loop(now) {
     const dt = (now - lastTime) / 1000;
     lastTime = now;
 
-    if (gameStarted && !activeMinigame) {
-      updateStats(dt);
-    }
+    if (gameStarted && !activeMinigame) updateStats(dt);
     draw();
     updateHUD();
     renderMessages();
 
-    // 30초마다 자동 저장
     if (gameStarted && Math.floor(now / 30000) !== Math.floor((now - dt * 1000) / 30000)) {
       saveGame();
     }
@@ -480,8 +557,6 @@
     if (!gameStarted || activeMinigame) return;
     const { x: mx, y: my } = getLogicalCoords(e);
     const spots = getHotspots();
-
-    // 우선순위: 코 > 머리 > 배 > 꼬리 > 다리 > 몸
     const order = ['nose', 'head', 'belly', 'tail', 'legs', 'body'];
     let clicked = false;
     for (const part of order) {
@@ -506,7 +581,7 @@
     canvas.dispatchEvent(evt);
   }, { passive: false });
 
-  // 시작
+  // 시작 버튼
   document.getElementById('btnStart').addEventListener('click', () => {
     const input = document.getElementById('dogNameInput');
     const name = input.value.trim() || '강아지';
@@ -542,7 +617,6 @@
     log('함께 놀았어요. 에너지 +5, 행복 +5, 청결도 -10');
     saveGame();
   });
-
   document.getElementById('btnBath').addEventListener('click', () => {
     if (activeMinigame) return;
     if (state.cleanliness >= 100) {
@@ -553,6 +627,38 @@
     changeStat('happiness', -5);
     log(`목욕시켰어요. 청결도 +30, 행복 -5`);
     saveGame();
+  });
+
+  // 외부 이미지 불러오기 버튼 (동적 추가)
+  const dogImageInput = document.createElement('input');
+  dogImageInput.type = 'file';
+  dogImageInput.id = 'dogImageInput';
+  dogImageInput.accept = 'image/*';
+  dogImageInput.style.display = 'none';
+  document.body.appendChild(dogImageInput);
+
+  const btnUploadImage = document.createElement('button');
+  btnUploadImage.textContent = '강아지 이미지 불러오기';
+  btnUploadImage.className = 'btn';
+  btnUploadImage.style.width = '100%';
+  btnUploadImage.style.marginTop = '8px';
+  btnUploadImage.addEventListener('click', () => dogImageInput.click());
+  document.querySelector('.actions').appendChild(btnUploadImage);
+
+  dogImageInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        externalImage = img;
+        useExternalImage = true;
+        log('외부 강아지 이미지를 불러왔어요!');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
   });
 
   // ========== 시작 ==========
